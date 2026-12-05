@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starlight Frontier — a space exploration game</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070f;
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: #dfe8ff; }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  .panel { position: fixed; background: rgba(8, 14, 32, 0.82); border: 1px solid rgba(120, 170, 255, 0.35);
+    border-radius: 10px; padding: 10px 12px; backdrop-filter: blur(2px); box-sizing: border-box; }
+  #topbar { top: 10px; left: 50%; transform: translateX(-50%); width: min(1240px, 96vw);
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 8px 14px; }
+  #topbar .title { font-weight: 700; letter-spacing: 2px; color: #ffd479; font-size: 15px; white-space: nowrap; }
+  #topbar .title small { color: #9db4e8; letter-spacing: 1px; font-weight: 400; }
+  .chip { background: rgba(30, 48, 92, 0.9); border: 1px solid rgba(140, 180, 255, 0.3); border-radius: 20px;
+    padding: 3px 10px; font-size: 13px; white-space: nowrap; }
+  .chip b { color: #fff; font-size: 14px; }
+  .bar { width: 110px; height: 9px; background: #16213d; border-radius: 5px; overflow: hidden; display: inline-block; vertical-align: middle; }
+  .bar > i { display: block; height: 100%; }
+  #fuelFill { background: linear-gradient(90deg, #ffb347, #ffd479); }
+  #hullFill { background: linear-gradient(90deg, #3ecf8e, #7df0b2); }
+  .barlabel { font-size: 12px; color: #9db4e8; }
+  #clock { margin-left: auto; font-size: 13px; color: #cfe0ff; white-space: nowrap; }
+  #objectives { top: 74px; left: 10px; width: 228px; font-size: 13px; }
+  #objectives h2, #logPanel h2 { margin: 0 0 6px 0; font-size: 12px; letter-spacing: 2px; color: #8fd0ff; }
+  #objectives li { list-style: none; margin: 4px 0; color: #b9c8ea; }
+  #objectives li.done { color: #7df0b2; text-decoration: line-through; }
+  #objectives ul { margin: 0; padding: 0; }
+  #logPanel { top: 74px; right: 10px; width: 300px; font-size: 12.5px; }
+  #log { max-height: 300px; overflow-y: auto; }
+  #log div { margin: 5px 0; line-height: 1.35; border-left: 3px solid #3a6fd8; padding-left: 7px; color: #c9d6f5; }
+  #log div.find { border-left-color: #ffd479; color: #ffe9b0; }
+  #log div.warn { border-left-color: #ff6b6b; color: #ffc2c2; }
+  #log .t { color: #7d92c4; font-size: 11px; margin-right: 4px; }
+  #hint { bottom: 10px; left: 50%; transform: translateX(-50%); font-size: 12.5px; color: #aebfe8;
+    padding: 7px 14px; white-space: nowrap; }
+  #hint b { color: #ffd479; }
+  #prompt { bottom: 52px; left: 50%; transform: translateX(-50%); font-size: 14px; color: #fff;
+    background: rgba(20, 40, 90, 0.9); border-color: #ffd479; display: none; }
+  #prompt b { color: #ffd479; }
+  #toast { top: 118px; left: 50%; transform: translateX(-50%); font-size: 15px; color: #ffe9b0;
+    background: rgba(40, 30, 5, 0.88); border-color: rgba(255, 212, 121, 0.6); display: none; padding: 8px 18px; }
+  #scanBtn { position: fixed; right: 10px; bottom: 10px; padding: 10px 18px; font-size: 14px; font-weight: 700;
+    letter-spacing: 1px; color: #06101f; background: linear-gradient(180deg, #ffd479, #ffb347);
+    border: none; border-radius: 10px; cursor: pointer; box-shadow: 0 2px 12px rgba(255, 180, 71, 0.45); }
+  #scanBtn:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+  .overlay { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(3, 6, 16, 0.72); z-index: 10; }
+  .overlay.hidden { display: none; }
+  .card { width: min(640px, 92vw); background: rgba(10, 18, 40, 0.96); border: 1px solid rgba(140, 180, 255, 0.45);
+    border-radius: 16px; padding: 28px 34px; box-sizing: border-box; }
+  .card h1 { margin: 0 0 4px 0; color: #ffd479; letter-spacing: 3px; font-size: 30px; }
+  .card h2 { margin: 0 0 10px 0; color: #ffd479; letter-spacing: 2px; font-size: 24px; }
+  .card p { line-height: 1.55; color: #c9d6f5; font-size: 14.5px; }
+  .card .keys { font-size: 13px; color: #9db4e8; line-height: 1.8; }
+  .card .keys b { color: #ffd479; }
+  .card button { margin-top: 14px; padding: 12px 26px; font-size: 16px; font-weight: 700; letter-spacing: 1px;
+    color: #06101f; background: linear-gradient(180deg, #ffd479, #ffb347); border: none; border-radius: 10px; cursor: pointer; }
+  .card .stats { font-size: 14px; color: #dfe8ff; line-height: 1.9; }
+  .card .stats b { color: #ffd479; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Starlight Frontier: fly the survey ship, scan planets, land the rover and collect resources"></canvas>
+
+<div id="topbar" class="panel">
+  <span class="title">STARLIGHT FRONTIER <small>· VELA-9 SYSTEM</small></span>
+  <span class="chip">⬡ Titanium <b id="resTitanium">0</b></span>
+  <span class="chip">❄ Ice <b id="resIce">0</b></span>
+  <span class="chip">☢ He-3 <b id="resHelium">0</b></span>
+  <span class="chip">✦ Xenocrystal <b id="resXeno">0</b></span>
+  <span class="chip">🔬 Science <b id="resScience">0</b></span>
+  <span class="chip">◈ Credits <b id="resCredits">120</b></span>
+  <span><span class="barlabel">FUEL</span> <span class="bar"><i id="fuelFill" style="width:100%"></i></span> <b id="fuelNum">100</b></span>
+  <span><span class="barlabel">HULL</span> <span class="bar"><i id="hullFill" style="width:100%"></i></span> <b id="hullNum">100</b></span>
+  <span id="clock">SOL 1 · 06:00</span>
+</div>
+
+<div id="objectives" class="panel">
+  <h2>◈ GRAND SURVEY</h2>
+  <ul id="objectiveList"></ul>
+  <div id="surveyCount" style="margin-top:6px;color:#8fd0ff;font-size:12px;">Surveyed 0 / 6 sites</div>
+</div>
+
+<div id="logPanel" class="panel">
+  <h2>▤ DISCOVERY LOG</h2>
+  <div id="log"></div>
+</div>
+
+<div id="prompt" class="panel"></div>
+<div id="toast" class="panel"></div>
+<div id="hint" class="panel"><b>WASD / ←↑↓→</b> thrust &nbsp;·&nbsp; <b>Mouse click</b> set course &nbsp;·&nbsp; <b>Q</b> scan &nbsp;·&nbsp; <b>E</b> land / launch &nbsp;·&nbsp; <b>Space</b> mine / drill &nbsp;·&nbsp; <b>R</b> refuel &nbsp;·&nbsp; <b>B</b> sell cargo &nbsp;·&nbsp; <b>P</b> pause</div>
+<button id="scanBtn">◉ SCAN (Q)</button>
+
+<div id="titleScreen" class="overlay">
+  <div class="card">
+    <h1>STARLIGHT FRONTIER</h1>
+    <p>You are Captain <b style="color:#ffd479">Mira Solen</b> of the survey ship <b style="color:#ffd479">SS Wayfarer</b>, first crew into the uncharted <b>Vela-9</b> system. Six worlds wait below — lava, ice, ocean, a shattered belt and a silent alien ring. Chart them all, bring home <b>10 Xenocrystals</b>, and the Grand Survey is yours.</p>
+    <p>Fuel is life: every burn costs it, the star will recharge you if you dare fly close, and Haven Station sells fuel for credits. Land the rover to drill what the ship cannot reach. Watch the hull in the Belt — and mind the solar flares.</p>
+    <div class="keys"><b>WASD / arrows</b> — thrust &nbsp; <b>Click</b> — set autopilot course<br><b>Q</b> — scan nearby space &nbsp; <b>E</b> — land rover / launch &nbsp; <b>Space</b> — mine &amp; drill<br><b>R</b> — refuel at Haven &nbsp; <b>B</b> — sell cargo at Haven &nbsp; <b>P</b> — pause</div>
+    <p style="font-size:12px;color:#7d92c4;margin:10px 0 0 0;">Plays fully offline in a desktop browser — no network needed. Best at 1280×800 or larger.</p>
+    <button id="startBtn">▶ &nbsp;BEGIN THE SURVEY</button>
+  </div>
+</div>
+
+<div id="pauseScreen" class="overlay hidden">
+  <div class="card">
+    <h2>PAUSED</h2>
+    <p>The Wayfarer holds position among the stars. Press <b>P</b> or click below to resume.</p>
+    <button id="resumeBtn">▶ &nbsp;RESUME</button>
+  </div>
+</div>
+
+<div id="endScreen" class="overlay hidden">
+  <div class="card">
+    <h2 id="endTitle">MISSION COMPLETE</h2>
+    <p id="endText"></p>
+    <div class="stats" id="endStats"></div>
+    <button id="againBtn">↻ &nbsp;FLY AGAIN</button>
+  </div>
+</div>
+
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
